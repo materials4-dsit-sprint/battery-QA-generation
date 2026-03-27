@@ -19,3 +19,12 @@ Utilities:
 
 **Pipeline:**
 CDE Database > Paper Corpus > QA Dataset
+
+Note: Script 3 was adapted from code by Zongqian Li and Script 4 was adapted from code by Odysseas Sierepeklis.
+Parts of script 2 were adapted from code by Taketomo Isazawa.
+
+References:
+*Auto-generating question-answering datasets with domain-specific knowledge for language models in scientific tasks*, Z. Li and J. M. Cole, Digital Discovery, 2025,4, 998-1005
+*Autogenerating a Domain-Specific Question-Answering Data Set from a Thermoelectric Materials Database to Enable High-Performing BERT Models*, O. Sierepeklis and J. M. Cole, Journal of Chemical Information and Modeling 2025 65 (16), 8579-8592
+
+
