@@ -2,6 +2,9 @@
 
 Scripts to handle pipeline to generate battery QA dataset generation.
 
+**Pipeline:**
+*CDE Database > Paper Corpus > QA Dataset*
+
 Core Pipeline Scripts:
 1. doiextractor.py - extracts the original DOIs from a ChemDataExtractor-generated database of records
 2. webscraper_v3.py - retrieves DOIs and/or downloads corresponding HTML/XML files from RSC and Elsevier publishers
@@ -17,11 +20,10 @@ Auxiliary Scripts:
 Utilities:
 - pipelineutils.py - contains utility functions for the pipeline
 
-**Pipeline:**
-CDE Database > Paper Corpus > QA Dataset
 
-Note: Script 3 was adapted from code by Zongqian Li and Script 4 was adapted from code by Odysseas Sierepeklis.
-Parts of script 2 were adapted from code by Taketomo Isazawa.
+*Note:* Script 3 was adapted from code by Z. Li and Script 4 was adapted from code by O. Sierepeklis.
+Parts of Script 2 were adapted from code by T. Isazawa.
+
 
 References:
 
