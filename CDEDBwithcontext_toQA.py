@@ -681,6 +681,7 @@ def main():
                     if len(answers_for_data) > 4:
                         #logging.warning(f"Skipping question due to too many answer start options ({len(answer_start_options)}): {question} with answer: {answer} in context: {context}")
                         toomanyanswerscount += 1
+                        found_answer = True # to avoid adding to the answers_starts_not_found list, even though we are not adding the QA pair to the dataset
                         break
             
                     uuid_ = generate_unique_id([q['id'] for q in paragraphs[0]['qas']])
@@ -707,8 +708,8 @@ def main():
         if version == "v2":
             unanswerable_questions, no_answers = df_record_to_unanswerable_QAs(record, iftemperature, provisionsdict)
             # random subset of unanswerable questions based on percentage (typically 50%)
-            # Dynamicaly the percentage. Because unanswerable questions never fail (so always 3 per records available to choose from)
-            # while answerable questions can fail if the answer_start isn't found within the context (so always fewer than 3. Currently 2.74)
+            # Dynamically the percentage. Because unanswerable questions never fail (so always 2/3 per record available to choose from (3 if iftemperature))
+            # while answerable questions can fail if the answer_start isn't found within the context (so always fewer than 3)
             if number_of_answerable_questions == 0:
                 print("No answerable questions found yet.")
                 adjusted_percentage = 0
