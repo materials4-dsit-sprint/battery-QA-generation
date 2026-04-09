@@ -14,7 +14,12 @@ def getyorninput(prompt):
     """
     
     while True:
-        user_input = input(prompt).strip().upper()  # Normalize input (remove spaces, convert to uppercase)
+        prompt = prompt.strip().replace('Y/N:', '[Y/n]')  # Normalize input (remove spaces, convert to uppercase)
+        if 'Y/N' not in prompt.upper():
+            prompt += ' [Y/n] '
+        if not prompt.endswith(' '):
+            prompt += ' '
+        user_input = input(prompt).upper().strip()
 
         if user_input in ['Y', 'YES']:
             return True
@@ -577,7 +582,7 @@ def evaluateandprintcompletenessthreshold(record, toprint, preflatten):
     return ifcomplete, missingfields
 
 
-def loadpaperwithCDE(filelocation):
+def loadpaperwithCDE(filelocation, suppressreadout = False):
     """
     Function to load HTML or XML file, read as CDE document.
     """
@@ -599,11 +604,13 @@ def loadpaperwithCDE(filelocation):
         error_read = False
 
     except:
-        print('Error reading paper')
+        if not suppressreadout:
+            print('Error reading paper')
         d = None
         error_read = True
 
     return d, error_read
+
 
 def load_json(file_path):
     """
