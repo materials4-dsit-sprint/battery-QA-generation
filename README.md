@@ -21,6 +21,8 @@ Auxiliary Scripts:
 Utilities:
 - pipelineutils.py - contains utility functions for the pipeline
 
+In order to use the webscraper, an API key must be requested from the Elsevier publisher. In this case, the script expects that the key is stored in a .env file as 'elsevier_api_key'.
+
 
 *Note:* Script 3 was adapted from code by Z. Li and Script 4 was adapted from code by O. Sierepeklis.
 Parts of Script 2 were adapted from code by T. Isazawa.
