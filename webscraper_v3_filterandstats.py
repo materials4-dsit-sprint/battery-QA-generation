@@ -194,11 +194,12 @@ def collectyearstatslist(paperlist):
     elsevier_years = []
 
     for paper in paperlist:
-        years.append(paper[2])
+        year = paper[2][0:4] if paper[2] != 'NA' else 'NA'
+        years.append(year)
         if paper[1] == 'rsc':
-            rsc_years.append(paper[2])
+            rsc_years.append(year)
         elif paper[1] == 'elsevier':
-            elsevier_years.append(paper[2])
+            elsevier_years.append(year)
     
     year_counts = Counter(years)
     rsc_year_counts = Counter(rsc_years)
@@ -522,12 +523,13 @@ def main():
     It operates as follows:
     1) For each folder,
     - load paper and create doc object/read paper with CDE
-    - extract year
+    - extract date
     - add doi, publisher and year to full list dict
     2) If doesn't fail tests or show reader error then also add to allow list
-    3) Save full list, allow list
-    4) From lists, calculate stats and print
-    5) Plot full list, allow list by year and by publisher
+    3) Optionally perform filtering by date and remove duplicates that overlap with some second corpus
+    4) Save full list, allow list
+    5) From lists, calculate stats and print
+    6) Plot full list, allow list by year and by publisher
     """
     
     import os
@@ -559,6 +561,10 @@ def main():
             print('Loading previously saved reader error stats...')
 
         filteringstats = loadstats(folderpath)
+
+        filteringstats['totalpapers'] = count
+        filteringstats['allowedpapers'] = len(paperallowlist)
+        filteringstats['readererrors'] = len(readererrorlist)
         
         needsprocessing = getyorninput("\nContinue processing with these as a checkpoint? Y/N: ")
 
@@ -577,6 +583,8 @@ def main():
                           'incompletepapers': 0,
                           'notfullpapers': 0,
                           'toobigpapers': 0,
+                          'disalloweddatepapers': 0,
+                          'duplicatepapers': 0,
                           'allowedpapers': 0}
             count = 0
         
@@ -611,6 +619,8 @@ def main():
                         print(f"  Incomplete papers: {filteringstats['incompletepapers']}")
                         print(f"  Not allowed/full papers: {filteringstats['notfullpapers']}")
                         print(f"  Too big papers: {filteringstats['toobigpapers']}")
+                        print(f"  Disallowed date papers: {filteringstats['disalloweddatepapers']}")
+                        print(f"  Duplicate papers: {filteringstats['duplicatepapers']}")
                         print(f"  Papers allowed: {filteringstats['allowedpapers']}")
                     #save statistics to text file
                     statsfilename = folderpath + '/filteringstats.txt'
@@ -625,6 +635,8 @@ def main():
                             f.write(f"incompletepapers: {filteringstats['incompletepapers']}\n")
                             f.write(f"notfullpapers: {filteringstats['notfullpapers']}\n")
                             f.write(f"toobigpapers: {filteringstats['toobigpapers']}\n")
+                            f.write(f"disalloweddatepapers: {filteringstats['disalloweddatepapers']}\n")
+                            f.write(f"duplicatepapers: {filteringstats['duplicatepapers']}\n")
                             f.write(f"allowedpapers: {filteringstats['allowedpapers']}\n")
 
                     #save current list to text file
@@ -635,6 +647,7 @@ def main():
                     savepaperlist(paperfulllist, outputfilename.replace('.txt', '')+'.txt')
                     savepaperlist(readererrorlist, folderpath+'/readererrorlist.txt')
 
+                #carry out filtering and stats collection
                 if paper.endswith('.xml') or paper.endswith('.html'):
                     paperpath = folderpath+'/'+folder+'/'+paper
                     paperstring = loadpaperfromfolder(paperpath)
@@ -667,6 +680,69 @@ def main():
                         filteringstats['readererrors'] += 1
                         readererrorlist.append([paper, folder, 'NA', 'NA'])
 
+
+    #if filtering by date
+    if getyorninput("\nFilter papers by date? Y/N: "):
+        from datetime import datetime
+        dateformat = "%Y-%m-%d"
+        startdateinput = input("Enter start date in format YYYY-MM-DD: ")
+        enddateinput = input("Enter end date in format YYYY-MM-DD: ")
+        print(f"\nFiltering to only include papers with dates on or after {startdateinput} and before {enddateinput}...")
+        print(f"Number of papers before date filtering: {len(paperallowlist)}")
+        try:
+            startdate = datetime.strptime(startdateinput, dateformat)
+            enddate = datetime.strptime(enddateinput, dateformat)
+            if startdate > enddate:
+                print("Start date is after end date, skipping date filtering.")
+            else:
+                #filter paperallowlist by date
+                new_paperallowlist = []
+                if filteringstats.get('disalloweddatepapers') is None:
+                    filteringstats['disalloweddatepapers'] = 0
+                for paper in paperallowlist:
+                    try:
+                        paperdate = datetime.strptime(paper[2], dateformat)
+                        if startdate <= paperdate < enddate:
+                            new_paperallowlist.append(paper)
+                        else:
+                            filteringstats['disalloweddatepapers'] += 1
+                    except:
+                        filteringstats['disalloweddatepapers'] += 1
+                paperallowlist = new_paperallowlist
+        except:
+            print("Invalid date format, skipping date filtering.")
+        print(f"Number of papers after date filtering: {len(paperallowlist)}")
+
+
+    #remove duplicates
+    if getyorninput("\nRemove papers that overlap with a second corpus? Y/N: "):
+        overlapfilename = input("Enter the path to the .txt file containing the list of papers to check for overlap: ")
+        overlapfilename = overlapfilename.strip().replace('.txt', '')+'.txt'
+        doilist = []
+        try:
+            with open(overlapfilename, 'r') as f:
+                #each line is a list of the form ['doi', 'title', 'publisher', 'date'], we want to load a list of dicts where each dict has doi as the name and keys of publisher, date, article type
+                for line in f:
+                    line = line.strip().replace('[', '').replace(']', '').replace('\'', '').replace('.xml', '').replace('.html', '').replace('_', '/')
+                    parts = line.split(', ')
+                    doi = parts[0]
+                    doilist.append(doi)
+                print(f"Loaded {len(doilist)} DOIs from second corpus file.")
+            new_paperallowlist = []
+            if filteringstats.get('duplicatepapers') is None:
+                filteringstats['duplicatepapers'] = 0
+            for paper in tqdm(paperallowlist):
+                doi = paper[0].replace('.xml', '').replace('.html', '').replace('_', '/')
+                if doi in doilist:
+                    filteringstats['duplicatepapers'] += 1
+                else:
+                    new_paperallowlist.append(paper)
+            paperallowlist = new_paperallowlist
+            print(f"Number of papers after removing overlaps with second corpus: {len(paperallowlist)}")
+        except:
+            print("Error loading overlap file, skipping overlap filtering.")
+
+    
     #print filtering stats
     if filtering:
         print("\nFiltering stats:")
@@ -678,7 +754,27 @@ def main():
         print(f"  Incomplete papers: {filteringstats['incompletepapers']}")
         print(f"  Not allowed/full papers: {filteringstats['notfullpapers']}")
         print(f"  Too big papers: {filteringstats['toobigpapers']}")
+        print(f"  Disallowed date papers: {filteringstats['disalloweddatepapers']}")
+        print(f"  Duplicate papers: {filteringstats['duplicatepapers']}")
         print(f"  Papers allowed: {filteringstats['allowedpapers']}")
+                    
+
+    #save statistics to text file
+    statsfilename = folderpath + '/filteringstats.txt'
+    with open(statsfilename, 'w') as f:
+        if filtering:
+            f.write("Filtering stats:\n")
+        else:
+            f.write("Reader error stats:\n")
+        f.write(f"totalpapers: {filteringstats['totalpapers']}\n")
+        f.write(f"readererrors: {filteringstats['readererrors']}\n")
+        if filtering:
+            f.write(f"incompletepapers: {filteringstats['incompletepapers']}\n")
+            f.write(f"notfullpapers: {filteringstats['notfullpapers']}\n")
+            f.write(f"toobigpapers: {filteringstats['toobigpapers']}\n")
+            f.write(f"disalloweddatepapers: {filteringstats['disalloweddatepapers']}\n")
+            f.write(f"duplicatepapers: {filteringstats['duplicatepapers']}\n")
+            f.write(f"allowedpapers: {filteringstats['allowedpapers']}\n")
 
     #save list to text file
     if filtering:
@@ -688,6 +784,7 @@ def main():
     savepaperlist(paperfulllist, outputfilename.replace('.txt', '')+'.txt')
     outputfilename = folderpath+'/readererrorlist.txt'
     savepaperlist(readererrorlist, outputfilename.replace('.txt', '')+'.txt')
+
 
     #proceed with new or saved paper lists
     full_year_stats, full_rsc_year_stats, full_elsevier_year_stats = collectyearstatslist(paperfulllist)
