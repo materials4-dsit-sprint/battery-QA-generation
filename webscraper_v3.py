@@ -12,7 +12,6 @@ Modularised and streamlined from webscraper_rsc_upd.py and webscraper_elsevier_u
 
 """
 
-
 def retrievemaxpapers(settings_dict, publisher):
     """
     Takes settings_dict and specified publisher, finds location of publisher in list 

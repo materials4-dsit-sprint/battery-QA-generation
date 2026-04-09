@@ -11,12 +11,10 @@ and creates a JSON file in SQuAD format.
 import pandas as pd
 import json
 from tqdm import tqdm
-import numpy as np
 import os
 import random
 import argparse
 import logging
-
 from pipelineutils import load_json, save_json, getyorninput
 
 
@@ -248,7 +246,6 @@ candidates_for_leading_space_addition = r"Kcm"
 candidates_for_leading_space_removal = r"K/-%:×"
 candidates_for_trailing_space_removal = r"~/-<>%:×"
 
-random.seed(42) # for reproducibility
 
 def clean_value_and_units(units_if_any):
     units_if_any = units_if_any[:-1] if units_if_any.endswith("(") else units_if_any

@@ -7,7 +7,6 @@ Prints statistics and sampled questions in a human readable format to terminal.
 
 """
 
-
 def print_sample(sample):
     for i, qa in enumerate(sample, 1):
         print(f"--- QA {i} ---")

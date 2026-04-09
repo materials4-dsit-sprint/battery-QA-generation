@@ -6,7 +6,6 @@ Utility functions for the CDEEC pipeline.
 
 """
 
-
 def getyorninput(prompt):
     """
     Gets input from user for yes/no questions for a given prompt.

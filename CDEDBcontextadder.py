@@ -8,7 +8,7 @@ Script to retrieve contexts for records in a ChemDataExtractor-generated databas
 
 def createunitlist(unit):
     """
-    Function that takse a raw unit and returns a list of all possible unit permutations that could be found in raw CDE-processed paper text.
+    Function that takes a raw unit and returns a list of all possible unit permutations that could be found in raw CDE-processed paper text.
     """
 
     #create all possible unit permutations - each one has a space between each character
@@ -57,7 +57,7 @@ def createunitlist(unit):
 
 def createanswerslist(answer):
     """
-    Function that takes a list of answers and creates a list of all possible answer permutations that could be found in raw CDE-processed paper text.
+    Function that takes possible answers and creates a list of all possible answer permutations that could be found in raw CDE-processed paper text.
     """
 
     answerslist = []
@@ -74,14 +74,6 @@ def createanswerslist(answer):
     if 'x' in answer:
         answerslist.append(answer.replace('x', ' x '))
     
-    #handle approximation symbols
-#    approx_symbols = ['\u223c', '\u2248', '~', '≈', '<', '>', '≤', '≥']
-#    for symbol in approx_symbols:
-#        if symbol in answer:
-#            answerslist.append(answer.replace(symbol, ' '+symbol+' '))
-#            answerslist.append(answer.replace(symbol, ''))
-
-
     #now if answer contains a dash create permutations with all other possible dashes
     import re
     for ananswer in answerslist[:]:
@@ -110,6 +102,7 @@ def find_index(answer, paragraphs):
     Returns:
         indices (List[int]): a list of indices for the answer in the paragraphs
     """
+    
     beg = 0
     indices = []
     while True:
@@ -126,7 +119,7 @@ def determine_context(answers, paragraphs, num1, num2):
     Find the context for the QA pair.
     
     Args:
-        answer (str): the list of possible answers for the QA pair
+        answers (str): the list of possible answers for the QA pair
         paragraphs (str): the text of the paper in one string 
         num1 (int): the number of additional sentences before the context
         num2 (int): the number of additional sentences after the context
@@ -190,20 +183,18 @@ def main():
     """
 
     #preliminaries
-    from numpy import linspace
     import json
     import jsonlines
     from chemdataextractor import Document
     from chemdataextractor.reader.elsevier import ElsevierXmlReader
     from chemdataextractor.reader.rsc import RscHtmlReader
-    from pprint import pprint
     from tqdm import tqdm
 
     foldername = input("Please input the name of the folder where the files are stored: ")
 
     #first loading CDE database
     databases = []
-    databasename = foldername + '/' + input("Please input the name of the CDE database file: ")
+    databasename = foldername + '/' + input("Please input the name of the CDE database file (including file extension of .json, .jsonl or .csv): ")
     with open(databasename, "r+", encoding = "utf-8") as f:
         if databasename.endswith('.jsonl'):
             for item in jsonlines.Reader(f):
@@ -225,7 +216,8 @@ def main():
     #here expected json file contains a list of dictionaries, each entry contains the DOI
     papers = []
     print('\nAssuming papers dictionary to be in .json format.')
-    papersfilename = foldername + '/' + '_papersdict.json'#input("Please input the name of the CDE papers dictionary json file: ")
+    papersfilename = foldername + '/' + input("Please input the name of the CDE papers dictionary json file: ")
+    papersfilename = papersfilename.replace('.json', '') + '.json' #ensure file extension is .json
     with open(papersfilename, "r+", encoding = "utf-8") as f:
         #loading 'papers' as list of dictionaries
         string = f.read()
@@ -245,12 +237,6 @@ def main():
     #2) for each record, find the corresponding paper using the DOI
     #3) for the property in the record, retrieve all paragraphs in which all relevant raw values are found
     #     (for each paragraph, check all of the required values for that property are present)
-
-    propertyrequiredvaluesdict = {
-        'Capacity': ['Name', 'Raw_unit', 'Raw_value', 'Specifier'],
-        'Voltage': ['Name', 'Raw_unit', 'Raw_value', 'Specifier'],
-        'Coulombic Efficiency': ['Name', 'Raw_unit', 'Raw_value', 'Specifier'],
-    }
 
     newdatabase = []
 
@@ -331,19 +317,18 @@ def main():
             paragraphs = [paraobject.text for paraobject in doc.paragraphs]
             paragraphstext = " ".join(paragraphs)
 
-            #create answer - raw text plus raw unit
-            
-            #create all possible unit permutations - each one has a space between each character
+            #creating answer - raw text plus raw unit
+            # - first create all possible unit permutations - each one has a space between each character
             unit = record["Raw_unit"]
             unitslist = createunitlist(unit)
 
-            #create all possible answer permutations
+            # - next create all possible answer permutations
             answer = record["Raw_value"]
             answerslist = createanswerslist(answer)
-            #also add processed value in case
+            # - also add processed value in case
             answerslist.append(record["Value"])
 
-            #now create answer set of all possible answer with all possible units (with a space)
+            # - now create answer set of all possible answer with all possible units (with a space)
             answer_set = []
             for aunit in unitslist:
                 for ananswer in answerslist:
@@ -354,6 +339,7 @@ def main():
             #print(answer_set)
 
             #now serve paragraphs and answer to determine_context function
+            # - note: retrieving two sentences before and after the sentence containing the answer, to give more context
             contexts = determine_context(answer_set, paragraphstext, 2, 2)
            
             #add context(s) to record and add to new database

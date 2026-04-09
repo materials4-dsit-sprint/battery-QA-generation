@@ -8,11 +8,7 @@ Also counts number of DOIs in the list, and optionally counts number of papers d
 """
 
 from __future__ import annotations
-
-from datetime import date
 from pathlib import Path
-import sys
-
 
 ALLOWED_PAPER_EXTENSIONS = {".xml", ".html"}
 
@@ -43,6 +39,7 @@ def count_downloaded_papers_by_publisher(root_folder: Path) -> dict[str, int]:
         counts[publisher_folder.name] = count_downloaded_papers(publisher_folder)
 
     return counts
+
 
 def retrievedatefromfile(paperstring, publisher):
     """
