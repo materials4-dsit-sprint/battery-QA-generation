@@ -1,6 +1,7 @@
 """
 
-Script to generate a .json dictionaries of unique DOIs, their publication dates and their publishers from a CDE-generated database file. Supported publishers:
+Script to generate a .json dictionaries of unique DOIs, their publication dates and their publishers from a CDE-generated database file. 
+Supported publishers:
 - the Royal Society of Chemistry (RSC) publisher;
 - the Elsevier publisher.
 
@@ -10,7 +11,9 @@ Script to generate a .json dictionaries of unique DOIs, their publication dates 
 
 def main():
     """
-    Main function to run the DOI extractor script. Generates a .json dictionary of unique DOIs, their publication dates and their publishers from a CDE-generated database file. Operates as follows:
+    Main function to run the DOI extractor script. 
+    Generates a .json dictionary of unique DOIs, their publication dates and their publishers from a CDE-generated database file. 
+    Operates as follows:
     1) Loads a CDE-generated database file containing records;
     2) Extracts DOIs from the records;
     3) Resolves the DOIs to their publishers (RSC or Elsevier);
