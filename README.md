@@ -12,6 +12,7 @@ Core Pipeline Scripts:
 4. CDEDBwithcontext_toQA.py: generates QA pairs from a CDE database with context added
 
 Auxiliary Scripts:
+- contextretrievalstatgatherer.py: gathers statistics about context retrieval for a CDE database
 - datefinder.py: extracts dates and publishers from a JSON of DOIs, finds how many files are present and finds the most recent date
 - dbdictprinter.py: prints a sample of a CDE database to terminal
 - questionsampler.py: loads QA dataset, prints statistics and prints a random sample of questions/answers to terminal
