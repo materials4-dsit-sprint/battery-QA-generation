@@ -12,6 +12,7 @@ Modularised and streamlined from webscraper_rsc_upd.py and webscraper_elsevier_u
 
 """
 
+
 def retrievemaxpapers(settings_dict, publisher):
     """
     Takes settings_dict and specified publisher, finds location of publisher in list 
@@ -130,8 +131,8 @@ def rscgeneratedois(pageofpapers, papersdict, maxpapersrsc, ifrefresh, filtering
             break
 
         if paper['doi'] in papersdict.keys():
-            if readout:
-                print('~ ~ Duplicate DOI:', paper['doi'])
+            #if readout:
+                #print('~ ~ Duplicate DOI:', paper['doi'])
             if ifrefresh:
                 founddupe = True
                 break
@@ -344,17 +345,28 @@ def rscmaxresultscraper(settings_dict):
 def setelsevierquery(settings_dict, subsetkeywordstring, ifand, exclusionterms):
     """
     Generates the Elsevier query based on the search term in settings_dict.
-    Excludes photocatalysis-related terms and joins domain-specific multi-word keywords.
+    Excludes specified domain-related terms and joins some EC domain-specific multi-word keywords.
+    subsetkeywordstring is a list of keywords to subset the query with.
+    ifand is a list of booleans specifying whether to AND or NOT the corresponding subset keyword.
     Returns the query string.
     """
 
+    #check subsetkeywordstring and ifand are both provided as lists of the same length
+    if subsetkeywordstring is not None and ifand is not None:
+        if (len(subsetkeywordstring) != len(ifand)):
+            print('Error: subsetkeywordstring and ifand must be lists of the same length.')
+            exit()
+
+    #build query starting from core search term
     searchterm = settings_dict['searchterm']
     
     if len(searchterm.split(' ')) > 1:
-        #replacing spaces with ' AND ' for multi-word search terms
+
+        #replacing spaces with ' OR ' for multi-word search terms
         query = '\"'+searchterm+'\"'
         query = query.replace(' ', '\" OR \"')
 
+        #replacing spaces with ' AND ' for EC-related multi-word search terms
         if 'turnover AND frequency' in query:
             #if turnover frequency is in search term, use exact phrase
             query = query.replace('turnover AND frequency', '\"turnover frequency\"')
@@ -380,10 +392,12 @@ def setelsevierquery(settings_dict, subsetkeywordstring, ifand, exclusionterms):
     
     #now setting other search parameters to divide up search results to subsets of <6000 results
     if subsetkeywordstring is not None and ifand is not None:
-        if ifand:
-            query = '(' + query + ' AND \"' + subsetkeywordstring + '\")'
-        elif not ifand:
-            query = '(' + query + ' NOT \"' + subsetkeywordstring + '\")'
+        for index in range(0, len(subsetkeywordstring)):
+            if subsetkeywordstring[index] is not None and ifand[index] is not None:
+                if ifand[index]:
+                    query = '(' + query + ' AND \"' + subsetkeywordstring[index] + '\")'
+                elif not ifand[index]:
+                    query = '(' + query + ' NOT \"' + subsetkeywordstring[index] + '\")'
 
     if settings_dict['filtering']['domain'] and exclusionterms is not None and len(exclusionterms) > 0:
         for term in exclusionterms:
@@ -396,8 +410,8 @@ def initialiseelsevierscraper(settings_dict, resultsperpage, yearstring, subsetk
     """
     Initialises Elsevier API-based scraper, takes settings_dict, resultsperpage.
     Yearstring can be None or a year or range of years.
-    Subsetkeywordstring can be None or a keyword to subset results by.
-    If subsetkeywordstring is not None, ifand specifies whether to AND or NOT the subset keyword.
+    Subsetkeywordstring can be None or a list of keywords to subset results by.
+    If subsetkeywordstring is not None, ifand is a list of Booleans to specify whether to AND or NOT the corresponding subset keyword.
     Exclusionterms is a list of terms to exclude from the search results.
     """
 
@@ -470,8 +484,8 @@ def elseviergeneratedois(results, papersdict, maxpaperselsevier, filtering):
     """
 
     norevs = filtering['articletype'] #sets if filtering out reviews at doi stage
-    if readout and not norevs:
-        print('Not filtering out Elsevier reviews at DOI stage.')
+    #if readout and not norevs:
+    #    print('Not filtering out Elsevier reviews at DOI stage.')
     
     #looping through papers, checking if maximum papers reached;
     #if not then check if doi is duplicate, if not then add doi to list
@@ -483,8 +497,8 @@ def elseviergeneratedois(results, papersdict, maxpaperselsevier, filtering):
             break
 
         if result['doi'] in papersdict.keys():
-            if readout:
-                print('~ ~ Duplicate DOI:', result['doi'])
+            #if readout:
+            #    print('~ ~ Duplicate DOI:', result['doi'])
             continue        
         
         #screening out reviews based on title and abstract and photocatalysis
@@ -498,10 +512,10 @@ def elseviergeneratedois(results, papersdict, maxpaperselsevier, filtering):
     return papersdict
 
 
-def exhaustivelyretrievequeryresults(settings_dict, headers, query_body, resultsperpage, totalnumresults, papersdict, maxpaperselsevier, year, subset, subsets):
+def exhaustivelyretrievequeryresults(settings_dict, headers, query_body, resultsperpage, totalnumresults, papersdict, maxpaperselsevier):
     """
     Carries out a search using the Elsevier API and retrieves all results, or up to the maximum number of papers requested.
-    Takes settings_dict, headers, query_body, resultsperpage, totalnumresults, existing papers dictionary, maxpaperselsevier, year, subset number and list of subsets.
+    Takes settings_dict, headers, query_body, resultsperpage, totalnumresults, existing papers dictionary, maxpaperselsevier.
     """
 
     import urllib.request
@@ -514,6 +528,9 @@ def exhaustivelyretrievequeryresults(settings_dict, headers, query_body, results
     #creating elsevier api request object
     req = initialiseelsevierurlrequest(page, headers, query_body, resultsperpage)
 
+    if readout:
+        print(f'Now retrieving DOIs returned by query: {query_body["qs"]}')
+
     #scrape each page of results, returns serialized output for 1 page search results
     with urllib.request.urlopen(req) as f:
         response = json.loads(f.read())        
@@ -522,9 +539,9 @@ def exhaustivelyretrievequeryresults(settings_dict, headers, query_body, results
     if ('resultsFound' in response.keys()): 
         numresults = response['resultsFound']
         if readout:
-            print(f'\n{numresults} results returned from {year}, subset {subset} / {subsets[-1]}')
+            print('Number of results returned by query:', numresults)
             if (len(papersdict) + numresults) < maxpaperselsevier:
-                print(' --- More papers requested than results of query - retrieving maximum number of papers returned by query')
+                print(' --- More papers requested than results of query - retrieving maximum number of papers returned by query.')
             else:
                 print('\nRetrieving DOIs of first',maxpaperselsevier,'results...')
 
@@ -570,7 +587,7 @@ def exhaustivelyretrievequeryresults(settings_dict, headers, query_body, results
                 print(' - no results to retrieve, exiting retrieval')
             break 
 
-        sleep(1) #to not overload server with queries
+        sleep(1.5) #to not overload server with queries
         page += 1
 
     #checking if maximum number of papers requested reached
@@ -580,6 +597,30 @@ def exhaustivelyretrievequeryresults(settings_dict, headers, query_body, results
         reachedquerymax = False
 
     return papersdict, reachedquerymax
+
+
+def performelseviersearch(headers, query_body, resultsperpage):
+    """
+    Sends an Elsevier query and returns the number of results returned by the query.
+    """
+
+    import urllib.request
+    import json
+    from time import sleep
+
+    #perform query for this year subset
+    req = initialiseelsevierurlrequest(0, headers, query_body, resultsperpage)
+    with urllib.request.urlopen(req) as f:
+        response = json.loads(f.read())        
+    
+    sleep(1.5) #to not overload server with queries
+
+    if 'resultsFound' in response.keys():
+        numresults = response['resultsFound']
+    else:
+        numresults = 0
+
+    return numresults
 
 
 def elseviermaxresultscraper(settings_dict):
@@ -598,7 +639,8 @@ def elseviermaxresultscraper(settings_dict):
     from time import sleep
     from pipelineutils import getyorninput
     from datetime import date
-    
+    from visualisers import print_quantityresults_tree
+
     #set number of papers to retrieve manually for testing ('300,10' means 300 for elsevier, 10 for rsc)
 #    settings_dict['maxpapers'] = '300,10'
 
@@ -606,7 +648,14 @@ def elseviermaxresultscraper(settings_dict):
     maxpaperselsevier = retrievemaxpapers(settings_dict, 'elsevier')
     resultsperpage = 100 # specific to elsevier API
     elslimit = 6000 #maximum number of results accessible via elsevier API
-    subsetkeywordstring = ['faradaic', 'coulombic']#['tafel'] #keyword to subset by if >elslimit results
+    subsetkeywordstring = ['electrode', 'cycling', 'architecture', 'catalyst', 'density',
+                           'solvent', 'sustainability'] #battery keywords
+                            #['tafel'] #good EC keyword 
+                            #keywords to subset by if >elslimit results (maximum of 8)
+    exclusionterms = []#'photocatalyst', 'photocatalysts', 'photocatalysis',
+                       #'photocatalyse', 'photocatalyses', 
+                       #'photocatalyze', 'photocatalyzes', 'photocatalytic',
+                       #'photochemical', 'photochemicals']
 
     papersdict = {} #to contain paper info - nested, with dois as top level keys
 
@@ -628,11 +677,11 @@ def elseviermaxresultscraper(settings_dict):
         page = 0
     else:
         #calculate which page to start from - divide by number of results per page and round down to nearest integer
-        if len(papersdict) != 0:
-            page = len(papersdict) // (resultsperpage)
+        #if len(papersdict) != 0:
+            #page = len(papersdict) // (resultsperpage)
             #page = 59 #or set manually to last page scraped
-        elif len(papersdict) == 0:
-            page = 0
+        #elif len(papersdict) == 0:
+        page = 0
 
     if readout:
         print('\nElsevier Scraper sorts results by most recent first by default. ')
@@ -641,12 +690,6 @@ def elseviermaxresultscraper(settings_dict):
             print(f'  - Search stops when paper with year of {settings_dict["datelimit"]["year_to"] - 1} encountered.')
     
     #first run overall search to see how many results are returned by the query
-    
-    #first adding exclusion terms
-    exclusionterms = []#'photocatalyst', 'photocatalysts', 'photocatalysis',
-                       #'photocatalyse', 'photocatalyses', 
-                       #'photocatalyze', 'photocatalyzes', 'photocatalytic',
-                       #'photochemical', 'photochemicals']
 
     headers, query_body = initialiseelsevierscraper(settings_dict, resultsperpage, None, None, None, exclusionterms)
     if readout:
@@ -657,13 +700,15 @@ def elseviermaxresultscraper(settings_dict):
     req = initialiseelsevierurlrequest(page, headers, query_body, resultsperpage)
     with urllib.request.urlopen(req) as f:
         response = json.loads(f.read())        
-    sleep(1) #to not overload server with queries
+    sleep(1.5) #to not overload server with queries
     
     presentyear = date.today().year
     
     #finding and returning total number of results from overall query, and adjusting following search accordingly
     if 'resultsFound' in response.keys():
         totalnumresults = response['resultsFound']
+        overallsearchdict = {'overall': {'query': query_body['qs'],
+                                         'results': totalnumresults}}
         if readout:
             print(f'\n{totalnumresults} results returned')
         if totalnumresults < maxpaperselsevier:
@@ -710,75 +755,188 @@ def elseviermaxresultscraper(settings_dict):
 
     #if >elslimit results, search by year subsets to avoid >elslimit results limit
     for year in subquerylist_years:
-        headers, query_body = initialiseelsevierscraper(settings_dict, resultsperpage, year, None, None, exclusionterms)
+        #temporarily skipping some years
+        #if year in ['2026', '2025', '2024', '2023']:
+        #    if readout:
+        #        print(f'\nSkipping year {year} as likely to return 0 results and to speed up search.')
+        #    continue
+
+        ifandlist = [None] #list of ifand values for each subset keyword, to specify whether to AND or NOT the subset keyword in the query
+        headers, query_body = initialiseelsevierscraper(settings_dict, resultsperpage, year, None, ifandlist, exclusionterms)
         if readout:
             if year is not None:
                 print('\nSearching year(s):',query_body['date'])
             elif year is None:
                 print('\nSearching all years')
 
-        #perform query for this year subset
-        req = initialiseelsevierurlrequest(page, headers, query_body, resultsperpage)
-        with urllib.request.urlopen(req) as f:
-            response = json.loads(f.read())        
-        sleep(1) #to not overload server with queries
-        
+        #performing search for this year
+        numresults = performelseviersearch(headers, query_body, resultsperpage)
         if 'resultsFound' in response.keys():
-            numresults = response['resultsFound']
+
             if readout:
-                print(numresults,'results returned')
-            
+                print(f'Number of results returned for {year}: {numresults}')
+                
+            quantityresults = [[numresults]] #to store number of results for each subset, new item for each row
+            #note: when subsetting this will follow AND, NOT, AND, NOT etc. order within each layer of tree, same as ifand list
+            #and each new layer is a new sublist
+            listofqueries = [[query_body]]            
+        
+            #first if number of results for this year is too high
             if numresults > elslimit:
-                #keyword to subset results by if >elslimit results
                 if readout:
-                    print(f' --- WARNING: Elsevier API only allows access to first {elslimit} results of query. ' \
-                            f'Will divide search into subsets using keyword: "{subsetkeywordstring}"')
-                subsets = [1,2]
+                    print(f' --- WARNING: Elsevier API only allows access to first {elslimit} results of query. Further subsetting required.')
+
+                #now need to subset by keywords until the number of results for all subsets is under elslimit
+                #1. from parent query, create new query pair and add both to query list, replacing the parent query
+                #2. get no. results for AND query and NOT query (parent-1), the last two queries in the list
+                #3. for either that is too many results, repeat steps 1-2 with that query as parent query
+                #4. stop when all subsets are under elslimit results
+
+                allsubsetssmall = False #to check if all subsets of this year are < elslimit results
+
+                while not allsubsetssmall:
+
+                    #check if enough keywords in subsetkeywordstring to subset further if needed, if not then break and retrieve what results we can for remaining subsets
+                    if len(quantityresults) > len(subsetkeywordstring):
+                        if readout:
+                            print('ERROR: Not enough keywords to subset further. Please provide more keywords.')
+                        exit()
+
+                    if readout:
+                        print(f'\nSubsetting with keyword: "{subsetkeywordstring[len(quantityresults)-1]}"')
+
+                    #now add new layer to tree where every query with >elslimit results is subdivided into two
+                    newlayer = []
+                    for i in range(0, len(quantityresults[-1])):
+                        if quantityresults[-1][i] is not None:
+                            if quantityresults[-1][i] > elslimit:
+                                newlayer.append(elslimit+1)
+                                newlayer.append(elslimit+1) #placeholder values to be replaced with actual number of results for new subsets
+                            else:
+                                newlayer.append(None)
+                                newlayer.append(None) #if <elslimit results, add to new layer to indicate no further subdivision needed
+                        elif quantityresults[-1][i] is None:
+                            newlayer.append(None)
+                            newlayer.append(None) #if None value, add to new layer to indicate no further subdivision needed
+                    quantityresults.append(newlayer)
+
+                    #now for each > elslimit in new final layer of quantityresults, perform a query
+                    listofqueries.append([]) #add new empty list to list of queries for this layer of tree
+                    #loop through every node on most recent layer of tree
+                    for i in range(0, len(quantityresults[-1])):
+                        if quantityresults[-1][i] is not None:
+                            if quantityresults[-1][i] > elslimit:
+                                if i % 2 == 0:
+                                    #if index is even, carry out the search
+                                    #first work out the subsetkeyword and ifand lists for this query
+                                    keywordstopass = subsetkeywordstring[:len(quantityresults)-1]
+                                    #calculate ifandlist by taking % 2 same number of times as layer of tree
+                                    ifandlist = []
+                                    for j in range(0, len(quantityresults)-1):
+                                        if (i // (2**j)) % 2 == 0:
+                                            #if no remainder, add True to front of list (as working back through tree)
+                                            ifandlist.insert(0, True)
+                                        else:
+                                            #if reminder, add False to front of list (as working back through tree)
+                                            ifandlist.insert(0, False)
+
+                                    #now construct query for this subset and perform search
+                                    headers, query_body = initialiseelsevierscraper(settings_dict, resultsperpage, year, keywordstopass, ifandlist, exclusionterms)
+                                    numresults = performelseviersearch(headers, query_body, resultsperpage)
+                                    quantityresults[-1][i] = numresults
+                                    print(f'Number of results returned for {query_body["date"]}, {query_body["qs"]}: {numresults}')
+                                    #save this query
+                                    listofqueries[-1].append(query_body)
+
+                                    #now save DOIs if <elslimit results returned for this subset
+                                    if numresults < elslimit and numresults > 0:
+                                        #retrieve DOIs for this year subset and also return whether max results have been retrieved
+                                        papersdict, reachedquerymax = exhaustivelyretrievequeryresults(settings_dict, headers, query_body, resultsperpage, totalnumresults, papersdict, maxpaperselsevier)
+                                        if reachedquerymax: #if max results
+                                            break #FIX: this should break out to top loop
+                                    elif numresults == 0:
+                                        if readout:
+                                            print('--- Zero results for this subset, skipping to next subset.')
+                                        continue
+
+                                    #generate and save query for NOT version of this query
+                                    ifandlist[-1] = False #change final value to False for NOT query
+                                    headers, query_body = initialiseelsevierscraper(settings_dict, resultsperpage, year, keywordstopass, ifandlist, exclusionterms)
+                                    listofqueries[-1].append(query_body)
+                                    
+                                elif i % 2 == 1:
+                                    #else if odd, calculate number of results using layer above
+                                    results = quantityresults[-2][i//2] - quantityresults[-1][i-1]
+                                    quantityresults[-1][i] = results
+                                    print(f'Number of results inferred for {query_body["date"]}, {query_body["qs"]}: {results}')
+                                    
+                                    #now save DOIs if <elslimit results returned for this subset
+                                    if results < elslimit and results > 0:
+                                        #retrieve DOIs for this year subset and also return whether max results have been retrieved
+                                        papersdict, reachedquerymax = exhaustivelyretrievequeryresults(settings_dict, headers, query_body, resultsperpage, totalnumresults, papersdict, maxpaperselsevier)
+                                        if reachedquerymax: #if max results 
+                                            break #FIX: this should break out to top loop
+                                    elif results == 0:
+                                        if readout:
+                                            print('--- Zero results for this subset, skipping to next subset.')
+                                        continue
+
+                    if reachedquerymax: #if max results break subset loop
+                        break
+
+                    #check if all values in most recent entry in quantityresults < elslimit
+                    allsubsetssmall = True
+                    for i in quantityresults[-1]:
+                        if i is not None:
+                            if i > elslimit:
+                                allsubsetssmall = False
+                                if readout:
+                                    print(f' - Subset found with more than {elslimit} results, further subsetting required.')
+                                break
+
+                if reachedquerymax: #if max results break while loop
+                    break
+
+                if readout:
+                    print(f'\n Finished subsetting of search query for {year}. In tree format:')
+                    print_quantityresults_tree(quantityresults, subsetkeywordstring, elslimit)
+
+            elif numresults < elslimit and numresults > 0:
+                if readout:
+                    print(f' --- Number of results returned for {year} is within limit.')
+
+                #retrieve DOIs for this year subset and also return whether max results have been retrieved
+                papersdict, reachedquerymax = exhaustivelyretrievequeryresults(settings_dict, headers, query_body, resultsperpage, totalnumresults, papersdict, maxpaperselsevier)
+
+                if reachedquerymax: #if max results break while loop
+                    break
+
             elif numresults == 0:
                 if readout:
-                    print(' --- Zero results found for query - skipping to next year')
+                    print(f' --- Zero results found for {year} - skipping to next year')
                 continue
-            else: #between 0 and elslimit results
-                #using most recent query_body
-                subsets = [1]
-                if readout:
-                    print(' --- Number of results returned within limit - proceeding with search...')
-        
         else:
-            print('No resultsFound in query response - skipping to next year')
+            if readout:
+                print(f' --- No resultsFound in query response for {year} - skipping to next year')
             continue
 
-        #looping through subsets for this year
-        for subset in subsets:
-            
-            #if not dividing into subsets, reuse most recent query_body without subset
-            
-            #if dividing into subsets, create new query with subset keyword
-            if len(subsets) == 2:
-                if subset == 1:
-                    headers, query_body = initialiseelsevierscraper(settings_dict, resultsperpage, year, subsetkeywordstring[0], True, exclusionterms)
-                elif subset == 2:
-                    headers, query_body = initialiseelsevierscraper(settings_dict, resultsperpage, year, subsetkeywordstring[0], False, exclusionterms)
-
-                #perform query for this subset to check how many results
-                req = initialiseelsevierurlrequest(page, headers, query_body, resultsperpage)
-                with urllib.request.urlopen(req) as f:
-                    response = json.loads(f.read())        
-                sleep(1) #to not overload server with queries
-        
-                if 'resultsFound' in response.keys():
-                    numresults = response['resultsFound']
-                    if readout:
-                        print(numresults,'results returned for query with subset keyword', subsetkeywordstring[0], 'AND' if subset == 1 else 'NOT')
-        
-            #scrape all results from this subset query and also return whether max results have been retrieved
-            papersdict, reachedquerymax = exhaustivelyretrievequeryresults(settings_dict, headers, query_body, resultsperpage, totalnumresults, papersdict, maxpaperselsevier, year, subset, subsets)
-            
-            if reachedquerymax: #if max results break subset loop
-                break
+        #save number of results and subsetting for this year in overallsearchdict
+        overallsearchdict[year] = {'queries': listofqueries,
+                                    'results': numresults}
 
         if reachedquerymax: #if max results break year loop
             break
+
+        sleep(1.5) #to not overload server with queries
+
+
+    #now save overallsearchdict to file
+    overallsearchjson = os.path.join(folder_path, 'elseviersearchresults.json')
+    with open(overallsearchjson, 'w') as f:
+        json.dump(overallsearchdict, f, indent=4)
+    if readout:
+        print(f'\nSaved overall search results and subsetting information to {overallsearchjson}')
+
 
     if readout and (len(papersdict) == maxpaperselsevier):
         print('\nRetrieved maximum number of papers requested:', len(papersdict))
