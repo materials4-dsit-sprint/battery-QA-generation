@@ -502,16 +502,19 @@ def loadstats(folderpath):
     """
 
     filteringstats = {}
-    with open(folderpath+'/filteringstats.txt', 'r') as f:
-        for line in f:
-            if line.startswith("Filtering stats:"):
-                continue
-            elif line.strip() == "":
-                continue
-            else:
-                statname = line.split(":")[0].strip()
-                statvalue = int(line.split(":")[1].strip())
-                filteringstats[statname] = statvalue
+    try:
+        with open(folderpath+'/filteringstats.txt', 'r') as f:
+            for line in f:
+                if line.startswith("Filtering stats:"):
+                    continue
+                elif line.strip() == "":
+                    continue
+                else:
+                    statname = line.split(":")[0].strip()
+                    statvalue = int(line.split(":")[1].strip())
+                    filteringstats[statname] = statvalue
+    except:
+        pass
 
     return filteringstats
 
